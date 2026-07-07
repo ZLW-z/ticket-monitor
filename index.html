@@ -1,0 +1,534 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>演出票务监控</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 24px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+        
+        h1 {
+            text-align: center;
+            color: #333;
+            font-size: 20px;
+            margin-bottom: 20px;
+        }
+        
+        .target-info {
+            background: #f8f9fa;
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 20px;
+        }
+        
+        .info-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 0;
+            border-bottom: 1px solid #e9ecef;
+        }
+        
+        .info-item:last-child {
+            border-bottom: none;
+        }
+        
+        .info-label {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .info-value {
+            color: #333;
+            font-weight: 600;
+            font-size: 14px;
+            text-align: right;
+        }
+        
+        .status-card {
+            text-align: center;
+            padding: 20px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .status-waiting {
+            background: #e3f2fd;
+            border: 2px solid #90caf9;
+        }
+        
+        .status-found {
+            background: #e8f5e9;
+            border: 2px solid #81c784;
+            animation: pulse 1s infinite;
+        }
+        
+        .status-error {
+            background: #ffebee;
+            border: 2px solid #ef9a9a;
+        }
+        
+        .status-soldout {
+            background: #fff3e0;
+            border: 2px solid #ffb74d;
+        }
+        
+        @keyframes pulse {
+            0% { transform: scale(1); }
+            50% { transform: scale(1.02); }
+            100% { transform: scale(1); }
+        }
+        
+        .status-icon {
+            font-size: 48px;
+            margin-bottom: 12px;
+        }
+        
+        .status-text {
+            font-size: 16px;
+            font-weight: 600;
+            color: #333;
+        }
+        
+        .status-desc {
+            font-size: 12px;
+            color: #666;
+            margin-top: 8px;
+        }
+        
+        .control-btn {
+            width: 100%;
+            padding: 14px;
+            border: none;
+            border-radius: 12px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            margin-bottom: 10px;
+        }
+        
+        .btn-start {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+        
+        .btn-start:active {
+            transform: scale(0.98);
+        }
+        
+        .btn-stop {
+            background: #f44336;
+            color: white;
+        }
+        
+        .btn-buy {
+            background: #4caf50;
+            color: white;
+            display: none;
+        }
+        
+        .btn-buy.active {
+            display: block;
+        }
+        
+        .btn-refresh {
+            background: #ff9800;
+            color: white;
+        }
+        
+        .log-area {
+            background: #2d2d2d;
+            color: #00ff88;
+            font-family: monospace;
+            font-size: 12px;
+            padding: 12px;
+            border-radius: 8px;
+            height: 180px;
+            overflow-y: auto;
+            margin-top: 15px;
+        }
+        
+        .log-item {
+            padding: 4px 0;
+            border-bottom: 1px solid #3d3d3d;
+        }
+        
+        .log-error {
+            color: #ff6b6b;
+        }
+        
+        .log-success {
+            color: #4caf50;
+        }
+        
+        .log-warning {
+            color: #ff9800;
+        }
+        
+        .log-info {
+            color: #00ff88;
+        }
+        
+        .check-count {
+            text-align: center;
+            font-size: 12px;
+            color: #999;
+            margin-top: 8px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🎫 演出票务监控</h1>
+        
+        <div class="target-info">
+            <div class="info-item">
+                <span class="info-label">演出项目</span>
+                <span class="info-value">原创音乐剧《#0528》</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">目标场次</span>
+                <span class="info-value">2026.10.11 14:00</span>
+            </div>
+            <div class="info-item">
+                <span class="info-label">目标价格</span>
+                <span class="info-value">¥680</span>
+            </div>
+        </div>
+        
+        <div class="status-card status-waiting" id="statusCard">
+            <div class="status-icon" id="statusIcon">⏳</div>
+            <div class="status-text" id="statusText">等待开始监控</div>
+            <div class="status-desc" id="statusDesc">点击下方按钮开始</div>
+        </div>
+        
+        <button class="control-btn btn-start" id="btnStart">开始监控</button>
+        <button class="control-btn btn-stop" id="btnStop" style="display: none;">停止监控</button>
+        <button class="control-btn btn-refresh" id="btnRefresh">手动刷新</button>
+        <a class="control-btn btn-buy" id="btnBuy" href="https://weixin.polyt.cn/thh5/#/projectdetail/9630500/null?theaterId=1311" target="_blank">立即购票</a>
+        
+        <div class="log-area" id="logArea">
+            <div class="log-item">监控程序已就绪...</div>
+        </div>
+        
+        <div class="check-count" id="checkCount"></div>
+    </div>
+    
+    <script>
+        // 保利剧院API - 使用CORS代理解决跨域问题
+        const API_ORIGIN = 'https://weixin.polyt.cn';
+        const API_PATH = '/platform-backend/good/shows/9630500';
+        // 免费CORS代理（多个备选）
+        const CORS_PROXIES = [
+            url => `https://api.allorigins.win/raw?url=${encodeURIComponent(url)}`,
+            url => `https://corsproxy.io/?${encodeURIComponent(url)}`,
+            url => `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}`
+        ];
+        
+        const TARGET_SHOW_TIME = '2026.10.11 星期日 14:00';
+        const TARGET_PRICE = 680;
+        const BUY_URL = 'https://weixin.polyt.cn/thh5/#/projectdetail/9630500/null?theaterId=1311';
+        
+        let monitorInterval = null;
+        let isMonitoring = false;
+        let audioContext = null;
+        let checkCount = 0;
+        let currentProxyIndex = 0;
+        
+        const statusCard = document.getElementById('statusCard');
+        const statusIcon = document.getElementById('statusIcon');
+        const statusText = document.getElementById('statusText');
+        const statusDesc = document.getElementById('statusDesc');
+        const btnStart = document.getElementById('btnStart');
+        const btnStop = document.getElementById('btnStop');
+        const btnRefresh = document.getElementById('btnRefresh');
+        const btnBuy = document.getElementById('btnBuy');
+        const logArea = document.getElementById('logArea');
+        const checkCountEl = document.getElementById('checkCount');
+        
+        function log(message, type = 'info') {
+            const now = new Date();
+            const timeStr = now.toLocaleTimeString('zh-CN');
+            const logItem = document.createElement('div');
+            logItem.className = `log-item log-${type}`;
+            logItem.textContent = `[${timeStr}] ${message}`;
+            logArea.appendChild(logItem);
+            logArea.scrollTop = logArea.scrollHeight;
+        }
+        
+        function updateCheckCount() {
+            checkCount++;
+            checkCountEl.textContent = `已检测 ${checkCount} 次`;
+        }
+        
+        function playAlertSound() {
+            try {
+                if (!audioContext) {
+                    audioContext = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                
+                const playBeep = (frequency, startTime, duration) => {
+                    const oscillator = audioContext.createOscillator();
+                    const gainNode = audioContext.createGain();
+                    
+                    oscillator.connect(gainNode);
+                    gainNode.connect(audioContext.destination);
+                    
+                    oscillator.frequency.value = frequency;
+                    oscillator.type = 'sine';
+                    
+                    gainNode.gain.setValueAtTime(0.5, startTime);
+                    gainNode.gain.exponentialRampToValueAtTime(0.01, startTime + duration);
+                    
+                    oscillator.start(startTime);
+                    oscillator.stop(startTime + duration);
+                };
+                
+                const now = audioContext.currentTime;
+                playBeep(1000, now, 0.3);
+                playBeep(1200, now + 0.35, 0.3);
+                playBeep(1000, now + 0.7, 0.3);
+                playBeep(1200, now + 1.05, 0.3);
+                playBeep(1000, now + 1.4, 0.3);
+                playBeep(1200, now + 1.75, 0.3);
+            } catch (e) {
+                log('音频播放失败', 'error');
+            }
+        }
+        
+        function vibrate() {
+            if ('vibrate' in navigator) {
+                navigator.vibrate([500, 200, 500, 200, 500]);
+            }
+        }
+        
+        function updateStatus(state, desc) {
+            statusCard.className = `status-card status-${state}`;
+            
+            switch (state) {
+                case 'waiting':
+                    statusIcon.textContent = '⏳';
+                    statusText.textContent = '等待开始监控';
+                    statusDesc.textContent = '点击下方按钮开始';
+                    btnBuy.classList.remove('active');
+                    break;
+                case 'monitoring':
+                    statusIcon.textContent = '🔍';
+                    statusText.textContent = '监控中...';
+                    statusDesc.textContent = desc || '正在检测票务状态';
+                    btnBuy.classList.remove('active');
+                    break;
+                case 'found':
+                    statusIcon.textContent = '🎉';
+                    statusText.textContent = '发现可购票!';
+                    statusDesc.textContent = '680元档位有票，快去购买!';
+                    btnBuy.classList.add('active');
+                    break;
+                case 'soldout':
+                    statusIcon.textContent = '❌';
+                    statusText.textContent = '暂无可售票';
+                    statusDesc.textContent = desc || '680元档位已售罄或停止销售';
+                    btnBuy.classList.remove('active');
+                    break;
+                case 'error':
+                    statusIcon.textContent = '⚠️';
+                    statusText.textContent = '检测失败';
+                    statusDesc.textContent = desc || '网络异常或API错误';
+                    btnBuy.classList.remove('active');
+                    break;
+            }
+        }
+        
+        async function fetchWithCORS() {
+            const targetUrl = API_ORIGIN + API_PATH;
+            
+            // 先尝试直接请求（同源情况下可用）
+            try {
+                const response = await fetch(targetUrl, { 
+                    mode: 'cors',
+                    signal: AbortSignal.timeout(8000)
+                });
+                if (response.ok) {
+                    const data = await response.json();
+                    if (data.success) {
+                        currentProxyIndex = -1; // 标记直接请求可用
+                        return data;
+                    }
+                }
+            } catch (e) {
+                // 直接请求失败，尝试CORS代理
+            }
+            
+            // 尝试CORS代理
+            for (let i = 0; i < CORS_PROXIES.length; i++) {
+                const proxyIndex = (currentProxyIndex + i) % CORS_PROXIES.length;
+                const proxyFn = CORS_PROXIES[proxyIndex];
+                const proxyUrl = proxyFn(targetUrl);
+                
+                try {
+                    log(`尝试代理 ${proxyIndex + 1}...`, 'info');
+                    const response = await fetch(proxyUrl, {
+                        signal: AbortSignal.timeout(10000)
+                    });
+                    if (response.ok) {
+                        const data = await response.json();
+                        if (data.success) {
+                            currentProxyIndex = proxyIndex;
+                            return data;
+                        }
+                    }
+                } catch (e) {
+                    continue;
+                }
+            }
+            
+            throw new Error('所有请求方式均失败');
+        }
+        
+        async function checkTicket() {
+            try {
+                const data = await fetchWithCORS();
+                
+                const showInfoList = data.data.showInfoDetailList || [];
+                
+                for (const show of showInfoList) {
+                    if (show.showTime === TARGET_SHOW_TIME) {
+                        const ticketPriceList = show.ticketPriceList || [];
+                        const stopSale = show.stopSale || false;
+                        
+                        for (const priceItem of ticketPriceList) {
+                            if (priceItem.actuallyPrice === TARGET_PRICE && 
+                                priceItem.basisPrice === TARGET_PRICE) {
+                                const hasTicket = !stopSale && !priceItem.lackRecord && show.showStatusName === '售票中';
+                                return {
+                                    success: true,
+                                    hasTicket: hasTicket,
+                                    showStatus: show.showStatusName,
+                                    stopSale: stopSale,
+                                    reservedCount: priceItem.reservedCount,
+                                    discount: priceItem.discount,
+                                    lackRecord: priceItem.lackRecord
+                                };
+                            }
+                        }
+                        
+                        return {
+                            success: true,
+                            hasTicket: false,
+                            message: '未找到680元价格档位'
+                        };
+                    }
+                }
+                
+                return {
+                    success: true,
+                    hasTicket: false,
+                    message: '未找到目标场次'
+                };
+                
+            } catch (error) {
+                return { success: false, message: error.message };
+            }
+        }
+        
+        async function performCheck() {
+            const result = await checkTicket();
+            updateCheckCount();
+            
+            if (!result.success) {
+                log(`检测失败: ${result.message}`, 'error');
+                updateStatus('error', result.message);
+                return;
+            }
+            
+            if (result.hasTicket) {
+                log(`🎉 发现680元档位有票! 状态: ${result.showStatus}, 折扣: ${result.discount/10}折`, 'success');
+                updateStatus('found');
+                playAlertSound();
+                vibrate();
+                
+                if (isMonitoring) {
+                    stopMonitoring();
+                }
+            } else {
+                const reasons = [];
+                if (result.message) {
+                    reasons.push(result.message);
+                } else {
+                    if (result.stopSale) {
+                        reasons.push('已停止销售');
+                    }
+                    if (result.showStatus !== '售票中') {
+                        reasons.push(`状态: ${result.showStatus}`);
+                    }
+                    if (result.lackRecord) {
+                        reasons.push('缺货');
+                    }
+                }
+                const reason = reasons.join(', ') || '未知原因';
+                log(`暂无可售票 - ${reason}`, 'warning');
+                updateStatus('soldout', reason);
+            }
+        }
+        
+        function startMonitoring() {
+            if (isMonitoring) return;
+            
+            isMonitoring = true;
+            btnStart.style.display = 'none';
+            btnStop.style.display = 'block';
+            updateStatus('monitoring');
+            log('开始监控票务状态（每30秒检测一次）');
+            
+            performCheck();
+            
+            monitorInterval = setInterval(() => {
+                updateStatus('monitoring', '正在检测票务状态...');
+                performCheck();
+            }, 30000);
+        }
+        
+        function stopMonitoring() {
+            if (!isMonitoring) return;
+            
+            isMonitoring = false;
+            clearInterval(monitorInterval);
+            monitorInterval = null;
+            btnStart.style.display = 'block';
+            btnStop.style.display = 'none';
+            updateStatus('waiting');
+            log('监控已停止');
+        }
+        
+        btnStart.addEventListener('click', startMonitoring);
+        btnStop.addEventListener('click', stopMonitoring);
+        btnRefresh.addEventListener('click', () => {
+            log('手动刷新...');
+            performCheck();
+        });
+        
+        log('页面加载完成，可以开始监控');
+    </script>
+</body>
+</html>
